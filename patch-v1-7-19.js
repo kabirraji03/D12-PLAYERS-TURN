@@ -199,3 +199,12 @@ resolveCheckin161=async function(id,approve){
   }catch(e){v1712Restore(snap);toast(e.message)}
   finally{v1712Busy.delete(key)}
 };
+
+
+printReport174=function(){
+  if(!v174Report)return;
+  const win=window.open('','_blank');if(!win)return toast('Allow popups to print.');
+  const styles=['./patch-v1-7-15.css','./patch-v1-7-18.css','./patch-v1-7-19.css'].map(x=>'<link rel="stylesheet" href="'+new URL(x,location.href).href+'">').join('');
+  win.document.write('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>D12 Performance Report</title>'+styles+'</head><body>'+v174ReportHTML(v174Report)+'</body></html>');
+  win.document.close();win.addEventListener('load',()=>win.print(),{once:true});
+};
