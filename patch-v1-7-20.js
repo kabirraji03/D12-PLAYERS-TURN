@@ -37,11 +37,11 @@ function v1720RunRange(){
   }
   if(mode==='day')return {from:ref,to:ref,period:'day',label:ref};
   if(mode==='month'){
-    const from=ref.slice(0,7)+'-01',d=new Date(ref.slice(0,7)+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+1);d.setUTCDate(0);
+    const min=v174Shift(today,-365),raw=ref.slice(0,7)+'-01',from=raw<min?min:raw,d=new Date(ref.slice(0,7)+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+1);d.setUTCDate(0);
     const last=d.toISOString().slice(0,10),to=last>today?today:last;
     return {from,to,period:'month',label:ref.slice(0,7)};
   }
-  const year=ref.slice(0,4),from=year+'-01-01',end=year+'-12-31',to=end>today?today:end;
+  const min=v174Shift(today,-365),year=ref.slice(0,4),raw=year+'-01-01',from=raw<min?min:raw,end=year+'-12-31',to=end>today?today:end;
   return {from,to,period:'year',label:year};
 }
 async function loadRunHistory1719(){
