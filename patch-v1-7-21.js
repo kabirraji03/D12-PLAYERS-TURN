@@ -70,11 +70,15 @@
       if(token!==session)throw new Error('Session changed');
       // Backend rollout can be gradual: old servers return their original photo-rich response.
       if(result.photo_cache_v1721!==true)return result;
-      try{await hydrate(result.players,session);await hydrate(result.registry,session);return result}
+      try{await hydrate(result.players,session);await hydrate(result.registry,session);
+        if(token!==session||scope!==session)throw new Error('Session changed');
+        return result}
       catch(e){
         if(token!==session||scope!==session)throw e;
         // Preserve the board and QR/profile functionality if the photo endpoint fails.
-        return oldApi(url,action,payload,auth);
+        const fallback=await oldApi(url,action,payload,auth);
+        if(token!==session||scope!==session)throw new Error('Session changed');
+        return fallback;
       }
     }
     const result=await oldApi(url,action,payload,auth);
