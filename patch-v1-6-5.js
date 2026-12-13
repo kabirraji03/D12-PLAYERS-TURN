@@ -3,7 +3,13 @@ const V165_REVISION_API='https://ydveditxorbtqufwnzpt.supabase.co/functions/v1/d
 let v165StaffRevision=null,v165StaffLastProbe=0,v165StaffLastFull=0,v165StaffInFlight=false;
 let v165PlayerRevision=null,v165PlayerLastProbe=0,v165PlayerLastFull=0,v165PlayerInFlight=false,v165PlayerState=null;
 
+let v1721RevisionPending=null;
 async function v165RevisionSignal(){
+  if(v1721RevisionPending)return v1721RevisionPending;
+  v1721RevisionPending=v1721ReadRevision();
+  try{return await v1721RevisionPending}finally{v1721RevisionPending=null}
+}
+async function v1721ReadRevision(){
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),4500);
   try{
     const r=await fetch(V165_REVISION_API,{method:'GET',cache:'no-store',signal:ctl.signal});
@@ -55,8 +61,8 @@ refresh=async function(silent=true,force=false){
     try{rev=await v165RevisionSignal()}catch{}
     const changedSignal=rev===null||v165StaffRevision===null||rev!==v165StaffRevision;
     if(!forced&&!changedSignal)return;
-    if(rev!==null)v165StaffRevision=rev;
     await v165FullStaffRefresh(silent);
+    if(rev!==null)v165StaffRevision=rev;
     if(rev===null){try{v165StaffRevision=await v165RevisionSignal()}catch{}}
   }catch(e){
     // Conservative fallback if the revision service is temporarily unavailable.
@@ -99,8 +105,8 @@ pollPlayer=async function(first=false,force=false){
     try{rev=await v165RevisionSignal()}catch{}
     const changedSignal=rev===null||v165PlayerRevision===null||rev!==v165PlayerRevision;
     if(!forced&&!changedSignal)return;
-    if(rev!==null)v165PlayerRevision=rev;
     await v165FullPlayerRefresh(first);
+    if(rev!==null)v165PlayerRevision=rev;
     if(rev===null){try{v165PlayerRevision=await v165RevisionSignal()}catch{}}
   }catch(e){
     if(forced||Date.now()-v165PlayerLastFull>=30000){

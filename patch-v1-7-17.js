@@ -28,9 +28,9 @@ function v177EnforceRackmasterUI(){
   document.querySelectorAll('.v164-players-today-launch').forEach(el=>el.remove());
 }
 
-const v177RenderAppBase=renderApp;
+const v1717RenderAppBase=renderApp;
 renderApp=function(preserveFocus=false){
-  const out=v177RenderAppBase(preserveFocus);
+  const out=v1717RenderAppBase(preserveFocus);
   v177EnforceRackmasterUI();
   return out;
 };
