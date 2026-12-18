@@ -69,12 +69,13 @@ async function resolveTicket(db:any,token:string,action:string){
     tableQueues=visible.map((tt:any)=>{
       const games=live.filter((x:any)=>x.table_id===tt.id);
       const game=games[0];
+      const playing=new Set(games.flatMap((x:any)=>[x.holder_player_id,x.challenger_player_id]));
       return {
         table_id:tt.id,
         live_match:matchResult.error||games.length>1?undefined:game?{
           holder:named(game.holder_player_id),challenger:named(game.challenger_player_id)
         }:null,
-        holders_on_break:breakResult.error?undefined:resting.filter((x:any)=>x.table_id===tt.id)
+        holders_on_break:breakResult.error?undefined:resting.filter((x:any)=>x.table_id===tt.id&&!playing.has(x.player_id))
           .map((x:any)=>({...named(x.player_id),status:x.status})),
         players:waiting.filter((x:any)=>x.table_id===tt.id)
           .sort((a:any,b:any)=>(a.priority-b.priority)||(new Date(a.joined_at).getTime()-new Date(b.joined_at).getTime()))

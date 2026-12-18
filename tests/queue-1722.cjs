@@ -99,12 +99,21 @@ async function testRender(){
   });
   const exec=js=>vm.runInContext(js,ctx);
   exec(read('app.js').split('\n').find(s=>s.startsWith('const esc=')));
+  exec(read('app.js').split('\n').find(s=>s.startsWith('function avatar(')));
+  exec(read('patch-v1-7-20.js').split('function v1720InjectHolders')[0]);
   exec(source);
   exec(read('patch-v1-7-22.js'));
   for(const {id} of tables){
+    // Simulate both players still having stale holder-break rows during play.
+    for(const n of [0,1])dbRows.d12_turn_holder_breaks.push({table_id:id,player_id:id+n,status:n?'ready':'break'});
+  }
+  for(const {id} of tables){
     const d=ctx.v172PlayerData=await resolveTicket(db,id+2,'ticket_status');
     assert.equal(d.queue.position,1);
-    assert.equal(d.table_holders.length,3);
+    assert.equal(d.table_holders.length,5);
+    const panel=exec('v1720HolderPanel()');
+    assert.doesNotMatch(panel,/Hankyman|Nnamdi|CURRENT HOLDER|Current holder/);
+    assert.match(panel,/Table holders on break[\s\S]*pill">2<[\s\S]*Peters Primacy[\s\S]*Alamin[\s\S]*Waiting queue · 3[\s\S]*Feras A.I[\s\S]*Abel[\s\S]*Machine/);
     assert.equal(d.match.holder_player_id,id+0);
     assert.equal(d.table_queues.length,4);
     assert(!JSON.stringify(d.table_queues).includes('private'));
@@ -118,10 +127,17 @@ async function testRender(){
       assert.deepEqual(part.holders_on_break.map(x=>x.full_name),['Peters Primacy','Alamin'].map(n=>n+suffix));
       assert.deepEqual([part.live_match.holder.full_name,part.live_match.challenger.full_name],['Hankyman'+suffix,'Nnamdi'+suffix]);
       for(const n of ['Hankyman','Nnamdi','Peters Primacy','Alamin','Feras A.I','Abel','Machine'])assert(html.includes(n+suffix+'<')||html.includes(n+suffix+' · You'));
+      assert.match(html,/Live match[\s\S]*Hankyman[\s\S]*Nnamdi[\s\S]*Table holders on break · 2[\s\S]*Peters Primacy[\s\S]*Alamin[\s\S]*Waiting queue · 3[\s\S]*Feras A.I[\s\S]*Abel[\s\S]*Machine/);
+      assert.doesNotMatch(html.slice(html.indexOf("Table holders on break")),/Hankyman|Nnamdi/);
       assert.equal(html.includes(' · You<'),id===t.id);
       assert.match(html,/CALLED/);assert.match(html,/Ready to return/);
       assert.doesNotMatch(html,/Unpaid|Former/);
     }
+    const stale=d.table_queues[3];
+    stale.holders_on_break.push({...stale.live_match.challenger,status:'break'},{...stale.live_match.holder,status:'ready'});
+    exec('v1711RenderLiveDialog()');
+    assert.doesNotMatch(html.slice(html.indexOf("Table holders on break")),/Hankyman|Nnamdi/);
+    assert.match(html,/Table holders on break · 2/);
     list.scrollTop=35;
     d.table_queues[3].live_match.holder.full_name='<img onerror="bad">';
     exec('v1711RenderLiveDialog()');
@@ -134,6 +150,9 @@ async function testRender(){
     delete d.table_queues[Number(id[1])-1].holders_on_break;
     exec('v1711RenderLiveDialog()');
     assert.match(html,/Peters Primacy/);
+    assert.doesNotMatch(html.slice(html.indexOf("Table holders on break")),/Hankyman|Nnamdi/);
+    d.table_holders=d.table_holders.filter(h=>h.player_id===id+0||h.player_id===id+1);
+    assert.match(exec('v1720HolderPanel()'),/No holders on break/);
   }
   dbRows.d12_turn_table_state[3].operational_status='closed';
   assert.equal((await resolveTicket(db,'t12','ticket_status')).table_queues.length,3);
