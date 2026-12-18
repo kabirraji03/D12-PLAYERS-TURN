@@ -1,0 +1,10 @@
+.v1722-game { margin: 14px 0; padding: 14px; border-radius: 14px; }
+.v1722-game h3, .v1722-breaks h3, .v1722-label { margin: 0 0 8px; }
+.v1722-pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; text-align: center; overflow-wrap: anywhere; }
+.v1722-pair span { color: var(--accent); font-size: .85rem; }
+.v1722-label + .v1713-queue-list { margin: 0 0 18px; max-height: 32vh; }
+.v1722-breaks .v1713-queue-row, .v1722-label + .v1713-queue-list .v1713-queue-row { padding: 10px; }
+.v1722-breaks b { max-width: 45%; text-align: right; }
+.v1722-breaks { margin-bottom: 18px; }
+.v1720-holder-panel .v1722-label { margin-top: 16px; }
+.v1722-waiting .v1713-queue-row { padding: 10px; }
