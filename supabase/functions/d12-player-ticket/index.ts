@@ -8,20 +8,28 @@ async function rackForTable(db:any,tableId:string){const sh=await activeShift(db
 async function resolveTicket(db:any,token:string,action:string){
   const {data:origin}=await db.from('d12_turn_queue').select('id,player_id,table_id,public_token,joined_at,status').eq('public_token',token).maybeSingle();if(!origin)return null;
   const playerId=origin.player_id;const {data:liveRows}=await db.from('d12_turn_queue').select('*').eq('player_id',playerId).in('status',['awaiting_payment','queued','called','active']).order('joined_at',{ascending:false}).limit(1);const q=liveRows?.[0]||null;const tableId=q?.table_id||origin.table_id;
-  const [{data:p},{data:t},{data:s},{data:ns},{data:m},{data:allTables},{data:states},{data:allQueue},{data:moveReqs},{data:transferReqs},{data:holderBreaks},{data:challenges}]=await Promise.all([
+  // Reuse the existing two reads. Only the status view needs other tables.
+  const overview=action==='ticket_status';
+  const matches=db.from('d12_turn_matches').select('table_id,id,holder_player_id,challenger_player_id,status,started_at,match_mode').eq('status','in_progress');
+  const breaks=db.from('d12_turn_holder_breaks').select('id,table_id,player_id,status,started_at,ready_at').in('status',['break','ready']).order('started_at');
+  const [{data:p},{data:t},{data:s},{data:ns},matchResult,{data:allTables},{data:states},{data:allQueue},{data:moveReqs},{data:transferReqs},breakResult,{data:challenges}]=await Promise.all([
     db.from('d12_turn_players').select('id,full_name,member_id,photo_data,player_code,phone').eq('id',playerId).single(),
     db.from('cue_tables').select('id,table_name').eq('id',tableId).single(),
     db.from('d12_turn_table_state').select('*').eq('table_id',tableId).single(),
     db.from('d12_turn_notifications').select('id,kind,message,created_at,acknowledged_at').eq('player_id',playerId).order('created_at',{ascending:false}).limit(20),
-    db.from('d12_turn_matches').select('id,holder_player_id,challenger_player_id,status,started_at,match_mode').eq('table_id',tableId).eq('status','in_progress').maybeSingle(),
+    overview?matches:matches.eq('table_id',tableId),
     db.from('cue_tables').select('id,table_name,status').order('table_name'),
     db.from('d12_turn_table_state').select('table_id,operational_status,avg_match_minutes'),
     db.from('d12_turn_queue').select('id,player_id,table_id,status,priority,joined_at,payment_status').in('status',['awaiting_payment','queued','called']),
     db.from('d12_turn_move_requests').select('*').eq('target_player_id',playerId).eq('status','pending').order('requested_at',{ascending:false}),
     db.from('d12_turn_player_transfer_requests').select('*').eq('player_id',playerId).in('status',['pending','approved','declined']).order('requested_at',{ascending:false}).limit(10),
-    db.from('d12_turn_holder_breaks').select('id,table_id,player_id,status,started_at,ready_at').eq('table_id',tableId).in('status',['break','ready']).order('started_at'),
+    overview?breaks:breaks.eq('table_id',tableId),
     db.from('d12_turn_challenges').select('*').or(`challenger_player_id.eq.${playerId},challenged_player_id.eq.${playerId}`).order('created_at',{ascending:false}).limit(20)
   ]);
+  const currentMatches=(matchResult.data||[]).filter((x:any)=>x.table_id===tableId);
+  const holderBreaks=(breakResult.data||[]).filter((x:any)=>x.table_id===tableId);
+  // Preserve the original single-table match shape and ambiguous-match behavior.
+  const m=currentMatches.length===1?(({table_id,...row}:any)=>row)(currentMatches[0]):null;
   let pos=null,wait=0;if(q){const eligible=(allQueue||[]).filter((x:any)=>x.table_id===tableId&&x.payment_status!=='pending').sort((a:any,b:any)=>(a.priority-b.priority)||(new Date(a.joined_at).getTime()-new Date(b.joined_at).getTime()));const idx=eligible.findIndex((x:any)=>x.id===q.id);pos=idx>=0?idx+1:null;wait=pos?Math.max(0,(pos-1)*Number(s?.avg_match_minutes||12)):0}
   let label='SESSION COMPLETE';if(s?.break_owner_player_id===playerId&&s?.holder_mode==='break')label='TABLE HOLDER ON BREAK';else if(s?.break_owner_player_id===playerId&&s?.holder_mode==='ready')label='TABLE HOLDER READY';else if(s?.holder_player_id===playerId)label=m?'PLAYING NOW · TABLE HOLDER':'TABLE HOLDER · WAITING FOR CHALLENGER';else if(m&&(m.holder_player_id===playerId||m.challenger_player_id===playerId))label='PLAYING NOW';else if(q?.status==='called')label='REPORT TO TABLE NOW';else if(q?.status==='awaiting_payment')label='PAYMENT REQUIRED';else if(q?.status==='queued')label=pos?`YOU ARE NUMBER ${pos} IN THE QUEUE`:'IN QUEUE';else if(q?.status==='active')label='PLAYING NOW';
   const other=(allTables||[]).filter((x:any)=>x.id!==tableId).map((tt:any)=>{const st=(states||[]).find((x:any)=>x.table_id===tt.id);const count=(allQueue||[]).filter((x:any)=>x.table_id===tt.id&&x.payment_status!=='pending').length;return {id:tt.id,table_name:tt.table_name,operational_status:st?.operational_status||'open',queue_count:count,estimated_wait_minutes:Math.round(count*Number(st?.avg_match_minutes||12))}});
@@ -43,11 +51,36 @@ async function resolveTicket(db:any,token:string,action:string){
   // Do not change position calculation, transfer approval or other action behavior.
   let tableQueues;
   if(action==='ticket_status'){
-    const ids=[...new Set((allQueue||[]).filter((x:any)=>x.payment_status!=='pending').map((x:any)=>x.player_id))];
+    const visible=(allTables||[]).filter((tt:any)=>tt.id===tableId||
+      (states||[]).some((st:any)=>st.table_id===tt.id&&st.operational_status==='open'));
+    const visibleIds=new Set(visible.map((t:any)=>t.id));
+    const live=(matchResult.data||[]).filter((x:any)=>visibleIds.has(x.table_id));
+    const resting=(breakResult.data||[]).filter((x:any)=>visibleIds.has(x.table_id));
+    const waiting=(allQueue||[]).filter((x:any)=>visibleIds.has(x.table_id)&&x.payment_status!=='pending');
+    const ids=[...new Set([
+      ...waiting.map((x:any)=>x.player_id),
+      ...live.flatMap((x:any)=>[x.holder_player_id,x.challenger_player_id]),
+      ...resting.map((x:any)=>x.player_id)
+    ].filter(Boolean))];
     const names=ids.length?await db.from('d12_turn_players').select('id,full_name').in('id',ids):{data:[],error:null};
     if(names.error)throw new Error(names.error.message);
     const nameMap=new Map((names.data||[]).map((x:any)=>[x.id,x.full_name]));
-    tableQueues=(allTables||[]).filter((tt:any)=>tt.id===tableId||(states||[]).find((st:any)=>st.table_id===tt.id)?.operational_status==='open').map((tt:any)=>({table_id:tt.id,players:(allQueue||[]).filter((x:any)=>x.table_id===tt.id&&x.payment_status!=='pending').sort((a:any,b:any)=>(a.priority-b.priority)||(new Date(a.joined_at).getTime()-new Date(b.joined_at).getTime())).map((x:any,i:number)=>({player_id:x.player_id,full_name:nameMap.get(x.player_id)||'Player',position:i+1,status:x.status}))}));
+    const named=(id:string)=>({player_id:id,full_name:nameMap.get(id)||'Player'});
+    tableQueues=visible.map((tt:any)=>{
+      const games=live.filter((x:any)=>x.table_id===tt.id);
+      const game=games[0];
+      return {
+        table_id:tt.id,
+        live_match:matchResult.error||games.length>1?undefined:game?{
+          holder:named(game.holder_player_id),challenger:named(game.challenger_player_id)
+        }:null,
+        holders_on_break:breakResult.error?undefined:resting.filter((x:any)=>x.table_id===tt.id)
+          .map((x:any)=>({...named(x.player_id),status:x.status})),
+        players:waiting.filter((x:any)=>x.table_id===tt.id)
+          .sort((a:any,b:any)=>(a.priority-b.priority)||(new Date(a.joined_at).getTime()-new Date(b.joined_at).getTime()))
+          .map((x:any,i:number)=>({...named(x.player_id),position:i+1,status:x.status}))
+      };
+    });
   }
   return {...(tableQueues?{table_queues:tableQueues}:{}),player:{id:p.id,full_name:p.full_name,member:!!p.member_id,photo_data:p.photo_data||null,player_code:p.player_code,phone:p.phone},table:t,queue:{id:q?.id||origin.id,status:q?.status||origin.status,source:q?.source||null,payment_status:q?.payment_status||null,joined_at:q?.joined_at||origin.joined_at,position:pos,estimated_wait_minutes:Math.round(wait),label,followed_from_original:q?q.id!==origin.id:false},table_state:s,table_holders:tableHolders,match:m,notifications:ns||[],other_tables_summary:other,move_requests:reqs,transfer_requests:transferReqs||[],challenges:challengeRows};
 }
