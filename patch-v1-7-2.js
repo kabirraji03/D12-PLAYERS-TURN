@@ -55,9 +55,10 @@ function openMomentum172(){
 }
 function openMatchRadar172(){
   const ins=v172Insights(),h=ins.head_to_head||[],tops=ins.top_winners||[],current=v172PlayerData?.table?.id||null;
-  const head=h.length?h.slice(0,8).map(x=>`<article class="v172-radar-row">${avatar(x,'sm')}<div class="grow"><b>${esc(x.full_name)}</b><small>${Number(x.matches||0)} match${Number(x.matches||0)===1?'':'es'} today</small></div><strong>${Number(x.wins||0)}W · ${Number(x.losses||0)}L</strong></article>`).join(''):'<div class="empty">No head-to-head results recorded yet today.</div>';
-  const watch=tops.length?tops.slice(0,8).map(x=>`<article class="v172-radar-row ${x.table_id===current?'current':''}">${avatar(x,'sm')}<div class="grow"><b>${esc(x.full_name)}</b><small>${esc(x.table_name||'Table')}${x.table_id===current?' · YOUR TABLE':''}</small></div><strong>🔥 ${Number(x.wins||0)}W</strong></article>`).join(''):'<div class="empty">Table leaders will appear after completed matches.</div>';
-  openModal(`<div class="modal-head"><div><div class="eyebrow">MATCH RADAR</div><h2>Challenges & Players To Watch</h2><p class="muted">Today’s head-to-head activity and strongest table form.</p></div><button class="icon-btn" onclick="closeModal()">×</button></div><div class="v172-radar-grid"><section class="glass"><div class="section-title"><div><small>CHALLENGES TODAY</small><h3>Head-to-Head</h3></div><span>⚔</span></div>${head}</section><section class="glass"><div class="section-title"><div><small>PLAYERS TO WATCH</small><h3>Challenge Radar</h3></div><span>🔥</span></div>${watch}</section></div>`);
+  const head=h.length?h.slice(0,8).map(x=>`<article class="v172-radar-row">${avatar(x,'sm')}<div class="grow"><b>${esc(x.full_name)}</b><div data-runs="${esc(x.id)}">Loading run totals…</div><small>${Number(x.matches||0)} match${Number(x.matches||0)===1?'':'es'} today</small></div><strong>${Number(x.wins||0)}W · ${Number(x.losses||0)}L</strong></article>`).join(''):'<div class="empty">No head-to-head results recorded yet today.</div>';
+  const watch=tops.length?tops.slice(0,8).map(x=>`<article class="v172-radar-row ${x.table_id===current?'current':''}">${avatar(x,'sm')}<div class="grow"><b>${esc(x.full_name)}</b><div data-runs="${esc(x.player_id)}">Loading run totals…</div><small>${esc(x.table_name||'Table')}${x.table_id===current?' · YOUR TABLE':''}</small></div><strong>🔥 ${Number(x.wins||0)}W</strong></article>`).join(''):'<div class="empty">Table leaders will appear after completed matches.</div>';
+  openModal(`<div class="modal-head"><div><div class="eyebrow">MATCH RADAR</div><h2>Challenges & Players To Watch</h2><p class="muted">Today’s head-to-head activity and strongest table form.</p></div><button class="icon-btn" onclick="closeModal()">×</button></div><div class="v172-radar-grid"><section class="glass"><div class="section-title"><div><small>CHALLENGES TODAY</small><h3>Head-to-Head</h3></div><span>⚔</span></div>${head}</section><section class="glass"><div class="section-title"><div><small>PLAYERS TO WATCH</small><h3>Challenge Radar</h3></div><span>🔥</span></div>${watch}</section><small>All-time Break & Runs (BNR) and Table Runs (TR) · bars scaled to the highest total.</small></div>`);
+  window.radarRuns1723?.();
 }
 function v172ArenaRows(){
   const active=v172PlayerData,rows=active?(active.other_tables_summary||[]):((v172IdentityData?.table_summaries)||[]);
@@ -88,7 +89,7 @@ renderPlayer=function(d){
 };
 const v172IdentityBase=renderIdentityDashboard;
 renderIdentityDashboard=function(j){
-  v172IdentityData=j;window.__d12IdentityPlayer1610=j.player;
+  v172PlayerData=null;v172IdentityData=j;window.__d12IdentityPlayer1610=j.player;
   v172IdentityBase(j);
   const main=$('.player-shell main.content');if(!main)return;
   main.innerHTML=`${v172PlayerSummary(j.player,false)}${v172PortalButtons()}${v172UtilityButtons([])}<div class="player-bottom-actions"><button class="btn welcome-btn" onclick="v163GoWelcome('player')">⌂ Go To Welcome Screen</button><button class="btn danger" onclick="renderLogin('player','identity')">Sign Out</button></div>`;

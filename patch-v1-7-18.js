@@ -82,7 +82,7 @@ const v1718ReportHTMLBase=v174ReportHTML;
 v174ReportHTML=function(r){
   const t=v174Totals(r);
   let html=v1718ReportHTMLBase(r);
-  const runs=`<section class="v1718-player-run-summary"><div><b>${t.break_and_runs}</b><span>BREAK & RUNS</span></div><div><b>${t.table_runs}</b><span>TABLE RUNS</span></div></section>`;
+  const runs=`<section class="v1718-player-run-summary" style="break-inside:avoid" aria-label="Run totals for selected period"><div><b>${t.break_and_runs}</b><span>BREAK &amp; RUNS (BNR)</span></div><div><b>${t.table_runs}</b><span>TABLE RUNS (TR)</span></div></section>`;
   const daily=`<details class="v175-no-print v1718-run-history"><summary>Run achievements by day</summary><table><thead><tr><th>Date</th><th>Break & Runs</th><th>Table Runs</th></tr></thead><tbody>${(r.days||[]).map(d=>`<tr><td>${esc(d.date)}</td><td>${Number(d.break_and_runs||0)}</td><td>${Number(d.table_runs||0)}</td></tr>`).join('')}</tbody></table></details>`;
   html=html.replace('<div class="v175-graphs">',runs+'<div class="v175-graphs">');
   const footer=v175BrandFooter();html=html.replace(footer,daily+footer);
